@@ -211,6 +211,8 @@ function createInMemoryDb() {
             const ep = endpoints.find((e) => e.id === d.endpoint_id);
             if (ep?.user_id === userId && d.status === "dead") {
               d.status = "pending";
+              d.attempt_count = 0;
+              d.next_attempt_at = new Date().toISOString();
               replayed.push({ id: d.id });
             }
           }
@@ -221,6 +223,8 @@ function createInMemoryDb() {
         const ep = d ? endpoints.find((e) => e.id === d.endpoint_id) : undefined;
         if (!d || ep?.user_id !== userId) return makeResult([]);
         d.status = "pending";
+        d.attempt_count = 0;
+        d.next_attempt_at = new Date().toISOString();
         return makeResult([d as unknown as T]);
       }
 
@@ -342,6 +346,7 @@ describe("HookFlow API integration", () => {
 
     // 5. Simulate dead delivery & manual replay
     deliveries[0].status = "dead";
+    deliveries[0].attempt_count = 3;
     const deadList = await request(app)
       .get("/api/deliveries?status=dead")
       .set("Authorization", `Bearer ${token}`);
@@ -353,7 +358,22 @@ describe("HookFlow API integration", () => {
       .set("Authorization", `Bearer ${token}`);
     expect(replay.status).toBe(200);
     expect(replay.body.delivery.status).toBe("pending");
+    expect(replay.body.delivery.attempt_count).toBe(0);
+    expect(deliveries[0].attempt_count).toBe(0);
     expect(enqueued).toHaveLength(2);
+
+    // Replaying dead deliveries also resets the attempt budget
+    deliveries[0].status = "dead";
+    deliveries[0].attempt_count = 5;
+    const replayDead = await request(app)
+      .post("/api/deliveries/replay-dead")
+      .set("Authorization", `Bearer ${token}`)
+      .send({});
+    expect(replayDead.status).toBe(200);
+    expect(replayDead.body.replayedCount).toBe(1);
+    expect(deliveries[0].status).toBe("pending");
+    expect(deliveries[0].attempt_count).toBe(0);
+    expect(enqueued).toHaveLength(3);
 
     // 6. Analytics summary
     const analytics = await request(app)
