@@ -26,7 +26,7 @@ More detail, including the delivery state machine, is in [docs/architecture.md](
 
 - **Accounts and authentication**: email/password registration and login, bcrypt password hashing, JWT bearer tokens, and per-user data isolation on every endpoint.
 - **Webhook endpoint management**: create, list, view, update, and delete endpoints. Each endpoint gets a `whsec_...` signing secret that can be rotated, and can be paused or re-enabled without deleting it.
-- **Idempotent event ingestion**: an idempotency key can be sent in the request body or the `Idempotency-Key` header. A duplicate key returns the original event without creating new deliveries, and the uniqueness rule is enforced by PostgreSQL.
+- **Idempotent event ingestion**: an idempotency key can be sent in the request body or the `Idempotency-Key` header. A duplicate key returns the original event and its existing deliveries without creating new ones, and the uniqueness rule is enforced by PostgreSQL.
 - **Reliable delivery pipeline**: Redis ready list, a pool of concurrent workers, a retry promoter for delayed jobs, configurable per-attempt timeout, exponential backoff with jitter, and a dead-letter state.
 - **HMAC-SHA256 signing**: every outbound request includes a timestamped signature header that receivers can verify in constant time.
 - **Replay**: retry a single delivery immediately, or replay every dead delivery for the account (optionally filtered by endpoint). Replaying resets the attempt count so the delivery gets a fresh retry budget.
@@ -218,7 +218,7 @@ Error responses have the shape `{ "error": "message" }`. Validation errors retur
 
 | Method | Path | Body / query | Notes |
 |---|---|---|---|
-| `POST` | `/api/events` | `{ "type", "payload", "idempotencyKey"? }` | The key may also be sent as the `Idempotency-Key` header. Returns `201 { event, deliveries, duplicate: false }`, or `200 { event, deliveries: [], duplicate: true }` for a repeated key. Rate limited (see below). |
+| `POST` | `/api/events` | `{ "type", "payload", "idempotencyKey"? }` | The key may also be sent as the `Idempotency-Key` header. Returns `201 { event, deliveries, duplicate: false }`, or `200 { event, deliveries, duplicate: true }` with the existing deliveries for a repeated key. Rate limited (see below). |
 | `GET` | `/api/events` | `?limit=25&offset=0` | Returns `{ events, limit, offset }`. `limit` is 1–100. |
 | `GET` | `/api/events/:id` | — | Returns `{ event, deliveries }` or `404`. |
 
