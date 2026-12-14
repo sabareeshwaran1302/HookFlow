@@ -71,7 +71,15 @@ export function createEventsRouter(
            WHERE user_id = $1 AND idempotency_key = $2`,
           [req.userId, idempotencyKey],
         );
-        return { event: existing.rows[0], deliveries: [] as DeliverySummaryRow[], duplicate: true };
+        const event = existing.rows[0];
+        const existingDeliveries = await client.query<DeliverySummaryRow>(
+          `SELECT id, event_id, endpoint_id, status, attempt_count, next_attempt_at, created_at
+           FROM deliveries
+           WHERE event_id = $1
+           ORDER BY created_at ASC`,
+          [event.id],
+        );
+        return { event, deliveries: existingDeliveries.rows, duplicate: true };
       }
 
       const event = insertEvent.rows[0];

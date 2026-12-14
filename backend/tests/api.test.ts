@@ -188,6 +188,13 @@ function createInMemoryDb() {
         return makeResult([d as unknown as T]);
       }
 
+      if (normalized.startsWith("SELECT id, event_id, endpoint_id, status, attempt_count, next_attempt_at, created_at FROM deliveries WHERE event_id = $1")) {
+        const rows = deliveries
+          .filter((d) => d.event_id === params[0])
+          .sort((a, b) => a.created_at.localeCompare(b.created_at));
+        return makeResult(rows as unknown as T[]);
+      }
+
       if (normalized.includes("FROM deliveries d JOIN events ev") && normalized.includes("ORDER BY d.created_at DESC")) {
         const userId = params[0];
         let rows = deliveries
@@ -335,6 +342,8 @@ describe("HookFlow API integration", () => {
       .send({ type: "payment.succeeded", payload: { amount: 499 }, idempotencyKey: "pay_001" });
     expect(evDup.status).toBe(200);
     expect(evDup.body.duplicate).toBe(true);
+    expect(evDup.body.deliveries).toHaveLength(1);
+    expect(evDup.body.deliveries[0].id).toBe(ev1.body.deliveries[0].id);
     expect(enqueued).toHaveLength(1);
 
     // 4. Token bucket rate limit (3rd POST /api/events gets 429)
