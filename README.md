@@ -58,7 +58,8 @@ hookflow/
 │   │   ├── middleware/           requireAuth and centralized error handling
 │   │   ├── app.ts                builds the Express app (no port opened)
 │   │   ├── server.ts             API entry point with graceful shutdown
-│   │   ├── worker.ts             delivery workers and retry promoter
+│   │   ├── worker.ts             delivery worker entry point with graceful shutdown
+│   │   ├── workerRuntime.ts      worker loops and retry promoter with drain-on-stop
 │   │   ├── deliveryProcessor.ts  one delivery attempt, backoff, retry/dead logic
 │   │   ├── queue.ts              Redis ready list and delayed retry sorted set
 │   │   ├── rateLimiter.ts        token bucket Lua script and middleware
