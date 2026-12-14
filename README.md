@@ -29,7 +29,7 @@ More detail, including the delivery state machine, is in [docs/architecture.md](
 - **Idempotent event ingestion**: an idempotency key can be sent in the request body or the `Idempotency-Key` header. A duplicate key returns the original event without creating new deliveries, and the uniqueness rule is enforced by PostgreSQL.
 - **Reliable delivery pipeline**: Redis ready list, a pool of concurrent workers, a retry promoter for delayed jobs, configurable per-attempt timeout, exponential backoff with jitter, and a dead-letter state.
 - **HMAC-SHA256 signing**: every outbound request includes a timestamped signature header that receivers can verify in constant time.
-- **Replay**: retry a single delivery immediately, or replay every dead delivery for the account (optionally filtered by endpoint).
+- **Replay**: retry a single delivery immediately, or replay every dead delivery for the account (optionally filtered by endpoint). Replaying resets the attempt count so the delivery gets a fresh retry budget.
 - **Per-user rate limiting**: a Redis token bucket protects event ingestion and returns standard rate-limit headers and `429` responses.
 - **Analytics**: event totals, endpoint counts, delivery status breakdown, success rate, average response time, and P95 receiver latency.
 - **Dashboard**: a React console for managing endpoints, sending test events, inspecting deliveries and attempts, replaying failures, and viewing analytics.
@@ -228,8 +228,8 @@ Error responses have the shape `{ "error": "message" }`. Validation errors retur
 |---|---|---|---|
 | `GET` | `/api/deliveries` | `?status=&endpointId=&eventId=&limit=25&offset=0` | `status` is one of `pending`, `delivered`, `retrying`, `dead`. Returns `{ deliveries, limit, offset }`. |
 | `GET` | `/api/deliveries/:id` | — | Returns `{ delivery, attempts }` with the full attempt history. |
-| `POST` | `/api/deliveries/:id/replay` | — | Sets the delivery back to `pending` and queues it immediately. Returns `{ delivery }`. |
-| `POST` | `/api/deliveries/replay-dead` | `{ "endpointId"? }` | Re-queues every dead delivery for the user, optionally limited to one endpoint. Returns `{ replayedCount, deliveryIds }`. |
+| `POST` | `/api/deliveries/:id/replay` | — | Sets the delivery back to `pending`, resets `attempt_count` to 0, and queues it immediately. Returns `{ delivery }`. |
+| `POST` | `/api/deliveries/replay-dead` | `{ "endpointId"? }` | Re-queues every dead delivery for the user with a fresh retry budget, optionally limited to one endpoint. Returns `{ replayedCount, deliveryIds }`. |
 
 ### Analytics
 

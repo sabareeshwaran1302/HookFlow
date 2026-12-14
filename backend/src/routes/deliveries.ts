@@ -96,7 +96,7 @@ export function createDeliveriesRouter(db: DbAdapter, queue: DeliveryQueue): Rou
 
     const updated = await db.query<{ id: string }>(
       `UPDATE deliveries d
-       SET status = 'pending', next_attempt_at = now()
+       SET status = 'pending', attempt_count = 0, next_attempt_at = now()
        FROM endpoints ep
        WHERE d.endpoint_id = ep.id
          AND ep.user_id = $1
@@ -153,7 +153,7 @@ export function createDeliveriesRouter(db: DbAdapter, queue: DeliveryQueue): Rou
       created_at: string;
     }>(
       `UPDATE deliveries d
-       SET status = 'pending', next_attempt_at = now()
+       SET status = 'pending', attempt_count = 0, next_attempt_at = now()
        FROM endpoints ep
        WHERE d.id = $1
          AND d.endpoint_id = ep.id
